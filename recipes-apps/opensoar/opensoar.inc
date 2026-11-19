@@ -21,7 +21,6 @@ DEPENDS = "	\
 		tiff \
 		libgeotiff \
 		libnetcdf \
-		netcdf-cxx4 \
 		glm \
 		virtual/egl \
 		virtual/mesa \
@@ -92,14 +91,10 @@ do_compile() {
 	ln -sf convert.im7 ${STAGING_DIR_NATIVE}/usr/bin/convert
 	export FONTCONFIG_PATH=/etc/fonts
 	oe_runmake
-	# oe_runmake output/OPENVARIO/bin/OpenVarioBaseMenu
-	# oe_runmake output/UNIX/bin/OpenVarioBaseMenu
 }
 
 do_install() {
 	oe_runmake install-bin install-mo DESTDIR=${D}
-	# install -m755 ${S}/output/OPENVARIO/bin/OpenVarioBaseMenu ${D}${bindir}
-	# install -m755 ${S}/output/UNIX/bin/OpenVarioBaseMenu ${D}${bindir}
 
 	# Has to be removed, because this is in xcsoar-package. Otherwise causes QA error.
 	rm -f ${D}${bindir}/vali-xcs
@@ -109,6 +104,3 @@ FILES:${PN} = " \
 	${bindir}/OpenSoar \
 	${LC_LOCALE_PATH}/*/LC_MESSAGES/opensoar.mo \
 "
-
-# ${bindir}/OpenVarioBaseMenu 
-# this is in xcsoar-package:	${bindir}/vali-xcs 
