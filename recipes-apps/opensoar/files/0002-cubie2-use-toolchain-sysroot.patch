@@ -1,0 +1,19 @@
+From: OpenVario developers <info@openvario.org>
+Subject: [PATCH] build/targets: use the toolchain sysroot for CUBIE2
+
+Yocto supplies the target headers through --sysroot.  An explicit
+/usr/include searches host headers during cross compilation.
+
+Upstream-Status: Pending
+
+diff --git a/build/targets.mk b/build/targets.mk
+--- a/build/targets.mk
++++ b/build/targets.mk
+@@ -25,7 +25,6 @@ ifeq ($(TARGET),CUBIE2)
+   override TARGET = UNIX
+   TARGET_IS_OPENVARIO = y
+   TARGET_IS_OVDEVICE = y
+-  TARGET_CPPFLAGS += -isystem /usr/include
+ else
+   TARGET_IS_OVDEVICE = n
+ endif

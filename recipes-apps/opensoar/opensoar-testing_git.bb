@@ -6,10 +6,10 @@ RCONFLICTS:${PN} = "opensoar"
 
 SRCREV = "${AUTOREV}"
 
-SRC_URI = "git://github.com/OpenSoaring/OpenSoar.git;protocol=https;branch=master "
+SRC_URI = "git://github.com/OpenSoaring/OpenSoar.git;protocol=https;branch=work27 "
 
-# Keep this version aligned with upstream master's bundled Boost.
-BOOST_VERSION = "1.90.0"
-BOOST_SHA256HASH = "49551aff3b22cbc5c5a9ed3dbc92f0e23ea50a0f7325b0d198b705e8ee3fc305"
+# Keep this version aligned with upstream work27's bundled Boost.
+BOOST_VERSION = "1.92.0"
+BOOST_SHA256HASH = "5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c"
 
 require opensoar.inc

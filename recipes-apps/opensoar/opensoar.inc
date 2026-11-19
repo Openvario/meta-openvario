@@ -11,6 +11,7 @@ DEPENDS = "	\
 		librsvg-native \
 		imagemagick-native \
 		libinput \
+		libxkbcommon \
 		lua \
 		udev \
 		ttf-dejavu \
@@ -32,11 +33,13 @@ DEPENDS = "	\
 		fmt \
 		dbus \
 		wpa-supplicant \
+		zxing-cpp \
 "
 
 RDEPENDS:${PN} = "\
         ttf-dejavu-sans-condensed \
         variod \
+        xkeyboard-config \
 "
 
 S = "${WORKDIR}/git"
@@ -50,8 +53,10 @@ PACKAGES:remove = "${PN}-locale"
 BOOST_URL = "https://archives.boost.io/release/${BOOST_VERSION}/source/${BOOST_FILE}"
 BOOST_HASH = "${BOOST_SHA256HASH}"
 BOOST_FILE = "boost_${@'${BOOST_VERSION}'.replace('.','_')}.tar.bz2"
+FILESEXTRAPATHS:prepend := "${THISDIR}/../xcsoar/files:"
 SRC_URI += " \
-	file://0007-Disable-touch-screen-auto-detection.patch \
+	file://0001-zxing-use-system-library-on-linux.patch \
+	file://0002-cubie2-use-toolchain-sysroot.patch \
 	${BOOST_URL};sha256sum=${BOOST_HASH};unpack=0 \
 "
 
@@ -70,7 +75,7 @@ EXTRA_OEMAKE = " \
 	STRIP='${STRIP}' \
 	CCACHE='' \
 	\
-	TARGET=OPENVARIO_CB2 \
+	TARGET=CUBIE2 \
 	DEBUG=n DEBUG_GLIBCXX=n \
 	ENABLE_MESA_KMS=y GLES2=y \
 	GEOTIFF=y \
