@@ -21,7 +21,7 @@ COMMON_WIFI_FIRMWARE_PACKAGES = " \
     linux-firmware-rtl8821 \
 "
 
-# Keep only the English glibc locale backend in the base image.
+# Only en_US; it backs LANG (see set_default_locale).
 LOCALE_PACKAGES = " \
     locale-base-en-us \
 "
@@ -89,6 +89,13 @@ mask_systemd_units() {
 }
 
 ROOTFS_POSTPROCESS_COMMAND += "mask_systemd_units;"
+
+# gettext ignores LANGUAGE under the C locale; XCSoar needs LANG to translate.
+set_default_locale() {
+	echo "LANG=en_US.UTF-8" > ${IMAGE_ROOTFS}${sysconfdir}/locale.conf
+}
+
+ROOTFS_POSTPROCESS_COMMAND += "set_default_locale;"
 
 delete_uimage() {
 	# delete the redundant kernel image from the root partition; another
