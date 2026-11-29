@@ -1,24 +1,11 @@
 #!/bin/bash
 
-if [ -z "$1" ]; then
-  echo "1st call '$0'"
-else
-  echo "2nd call '$0' - with '$1'"
-fi
-
 DEBUG_STOP="No"
 VERBOSE="Yes"
 
 USB_STICK=/usb/usbstick
-DIALOG_CANCEL=1
 SELECTION=/tmp/output.sh.$$
 USB_OPENVARIO=""
-
-# timestamp > OV-3.0.1-19-CB2-XXXX.img.gz
-TIMESTAMP_3_19=1695000000
-
-# MNT_DIR="mnt"
-# MNT_DIR=$USB_OPENVARIO/usb
 
 # SD card:
 TARGET=/dev/mmcblk0
@@ -33,18 +20,12 @@ UPGRADE_TYPE=0
 PARTITION1=/boot
 # partition 2 of SD card is mounted on the root of the system
 HOME=/home/root
-# partition 3 of SD card is mounted on the root of the system
-PARTITION3=$HOME/data
 
 RECOVER_DIR="$HOME/recover_data"
 UPGRADE_CFG=$RECOVER_DIR/upgrade.cfg
 
-# temporary directories at USB stick to save the setting informations
-WITH_FW_BACKUP=No
-WITH_DATA_BACKUP=No
 DISPLAY_ROTATION=No
 
-BATCH_PATH=$(dirname $0)
 if [ -n "$IMAGEFILE" ] && [ ! -f "$IMAGEFILE" ]; then
   echo "Firmware image not found: $IMAGEFILE" >&2
   exit 1
@@ -359,15 +340,6 @@ function stage_for_recovery() {
 
 
 #------------------------------------------------------------------------------
-### function clear_display() {
-###     #================== clear display (after diolog) =======================================================
-###     for ((i=1 ; i<=20 ; i++ )); do 
-###         echo ""
-###     done
-### }
-   
-
-#------------------------------------------------------------------------------
 function detect_base() {
     # if config.uEnv not exist
     if [ ! -f $PARTITION1/config.uEnv ]; then
@@ -439,63 +411,6 @@ function detect_base() {
         debug_stop
 }   
 #------------------------------------------------------------------------------
-function fw_backup() {
-  # start with a new 'upgrade.
-  #-------------------------------- August2111------------------------------
-  local blocksize=1024
-
-  local backup_dir="backup/$(date +%y_%m_%d)"
-  # backup_dir := ../backup/$(date +%y_%m_%d)"    # 1st save system config in upgrade.cfg for restoring reason
-  
-  if [ "$UPGRADE_TYPE" = "1" ]; then  # with new to new only
-     backup_dir="$PARTITION3/$backup_dir"
-  else  # all other upgrade types
-     backup_dir="$USB_OPENVARIO/$backup_dir"
-  fi 
-  # mkdir -p $backup_dir
-  #-----------------------------------------------
-
-  mkdir -p $backup_dir/backup
-  rm -fvr $backup_dir/*  # if files in...
-
-  if [ "$UPGRADE_TYPE" = "1" ]; then  # with new to new only
-    # backup dir is on partition 3
-    # dd if=/dev/mmcblk0 | gzip > $backup_dir/backup.img.gz bs=$blocksize count=524288 # = 512MB
-    if [ "$WITH_FW_BACKUP" = "Yes" ]; then
-      # save the image
-      echo "Backup boot, partition1 and partition 2"
-      dd if=/dev/mmcblk0 bs=$blocksize count=524288 | gzip >$backup_dir/backup.img.gz   # max: 512MB
-    fi
-    if [ "$WITH_DATA_BACKUP" = "Yes" ]; then
-      # save the data
-      # zip data dir:
-      echo "Backup Open- and XCSoarData"
-      tar cvf - $PARTITION3/OpenSoarData | gzip >$backup_dir/OpenSoarData.tar.gz
-      tar cvf - $PARTITION3/XCSoarData | gzip >$backup_dir/XCSoarData.tar.gz
-    fi
-   
-  else  # all other upgrade types
-    if [ "$WITH_FW_BACKUP" = "Yes" ]; then
-      # save the image:
-      dd if=/dev/mmcblk0  bs=$blocksize count=4194304 | gzip >$backup_dir/backup.img.gz   # max: 4GB
-    fi
-    if [ "$WITH_DATA_BACKUP" = "Yes" ]; then
-      # save the image:
-      # if [ "$FW_TYPE_BASE" = "2" ]; then  # with new to new only
-      echo "Backup XCSoarData to xcsoar"
-      if [ -d "$PARTITION3/OpenSoarData" ]; then  # with new to new only
-        # which is the current?
-        # tar cvf - $PARTITION3/XCSoarData | gzip >$backup_dir/xcsoar.tar.gz
-        tar cvf - $PARTITION3/OpenSoarData | gzip >$backup_dir/OpenSoarData.tar.gz
-      else
-        tar cvf - $HOME/.xcsoar | gzip >$backup_dir/xcsoar.tar.gz
-      fi
-    fi
-  fi
-  sync
-  #-------------------------------- August2111------------------------------
-}
-#------------------------------------------------------------------------------
 function save_system() {
     #================== System Config =======================================================
     echo "1st: save system config in UPGRADE_CFG for restoring reason"
@@ -557,9 +472,6 @@ function save_system() {
     # other types are not supported (f.e. old to previous an so on)!
     echo "UPGRADE_TYPE=\"$UPGRADE_TYPE\"" >> $UPGRADE_CFG
     echo "DISPLAY_ROTATION=\"$DISPLAY_ROTATION\"" >> $UPGRADE_CFG
-    
-    # # # 2023-11-25 disabled: fw_backup
-    
 }
 
 #------------------------------------------------------------------------------
@@ -592,7 +504,6 @@ function start_upgrade() {
       
       # store the selection for debug reasons:
       INPUT="$?"
-      # clear_display
       clear
       if [ ! "$INPUT" = "0" ]; then
         clear
@@ -695,7 +606,6 @@ function start_upgrade() {
 echo "Firmware Upgrade OpenVario"
 echo "=========================="
 
-echo "Batch Path = '$BATCH_PATH'"
 detect_base
 
 if [ ! -d "$USB_STICK" ]; then
@@ -705,7 +615,6 @@ fi
 
 # the OV dirname at USB stick
 USB_OPENVARIO=$USB_STICK/openvario
-stat
 
 if [ ! -e "$PARTITION1/config.uEnv" ]; then
   umount boot >> /dev/null 2>&1
@@ -718,10 +627,6 @@ if [ ! -e "$PARTITION1/config.uEnv" ]; then
 fi
 
 rsync --version > /dev/null 2>&1 || echo "No rsync available!"
-if [ "$?" -eq "0" ]; then
-   RSYNC_COPY="ok"
-fi
-
 
 # check if usb dir exist and is mounted!
 if [ -b "/dev/sda1" ]; then
@@ -763,9 +668,6 @@ if [ -f "${IMAGEFILE}" ]; then
     echo "IMAGEFILE=$IMAGE_NAME" >> $UPGRADE_CFG
     echo "Upgrade step 1 finished!"
 
-    # chmod 757 -R $MNT_DIR
-    # rm -rf $MNT_DIR
-
     IMAGE_NAME=$(basename "$IMAGEFILE" .gz)
     TIMEOUT=5
     DIALOG_TEXT="OpenVario Upgrade with \\n'$IMAGE_NAME' ... \\n Press [Enter] or wait "
@@ -775,7 +677,6 @@ if [ -f "${IMAGEFILE}" ]; then
     
     # store the selection for debug reasons:
     INPUT="$?"
-    # clear_display
     clear
     echo "$DIALOG_TEXT"
     case $INPUT in
