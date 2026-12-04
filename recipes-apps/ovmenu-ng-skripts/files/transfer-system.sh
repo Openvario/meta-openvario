@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 #
 # transfer-xcsoar.sh
 # Legacy system backup transfer to USB for OpenVario and XCSoar
@@ -33,7 +33,47 @@ echo ' [#=========] Wait until "DONE !!" appears before you exit!'
 # Provident background system buffer sync to help later syncs finish quicker
 sync&
 
-TRANSFER_OPTION=$1
+TRANSFER_OPTION=${1:-}
+[ "$#" -gt 0 ] || exit 1
+shift
+
+# OpenSoar passes only the data folders selected in its backup dialog.
+DATA_PATH=/home/root/data
+# OpenVario holds the persistent system settings and calibration; the system
+# links to them with absolute symlinks, which --safe-links skips.
+DATA_FILTERS=("--include=/home/root/data/OpenVario/")
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --data)
+        folder=${2:-}
+        case "$folder" in
+        ''|.|..|*/*)
+            echo "Invalid data folder: $folder" >&2
+            exit 1;;
+        esac
+        if [ ! -d "$DATA_PATH/$folder" ] || [ -L "$DATA_PATH/$folder" ]; then
+            echo "Not a data directory: $folder" >&2
+            exit 1
+        fi
+        # Quote rsync pattern characters so folder names match literally.
+        # rsync reads backslashes as escapes only in patterns with wildcards.
+        pattern=$folder
+        case "$folder" in
+        *[*?[]*)
+            pattern=${pattern//\\/\\\\}
+            pattern=${pattern//\*/\\*}
+            pattern=${pattern//\?/\\?}
+            pattern=${pattern//\[/\\[};;
+        esac
+        DATA_FILTERS+=("--include=/home/root/data/$pattern/")
+        shift 2;;
+    --*)
+        echo "Unknown backup option: $1" >&2
+        exit 1;;
+    *) shift;;  # legacy application name, unused
+    esac
+done
+DATA_FILTERS+=("--exclude=/home/root/data/*")
 
 # Path where the USB stick is mounted
 USB_PATH=/usb/usbstick
@@ -96,9 +136,10 @@ backup)
 	# Copy all directories and files from list below to backup directory recursively.
 	# We use --checksum here due to cubieboards not having an rtc clock
         if [ -f /etc/udev/rules.d/libinput-ts.rules ]; then LIBINPUT_RULES="/etc/udev/rules.d/libinput-ts.rules"; fi
+        if [ -f /etc/pointercal ]; then POINTERCAL=/etc/pointercal; fi
 	if 
 		rsync --files-from - --archive --recursive --quiet \
-			--relative --mkpath --checksum --safe-links --progress \
+			--relative --mkpath --checksum --safe-links --progress "${DATA_FILTERS[@]}" \
 			/ "$USB_PATH/$BACKUP/$MAC"/ <<-LISTE
 				/etc/dropbear
 				/home/root
@@ -106,6 +147,7 @@ backup)
 				/var/lib/connman
 				/boot/config.uEnv
 				$LIBINPUT_RULES
+				$POINTERCAL
 			LISTE
 		test ${RSYNC_EXIT:=$?} -eq 0
 	then
