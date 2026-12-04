@@ -31,13 +31,13 @@ DEPENDS = "	\
 		c-ares \
 		fmt \
 		dbus \
-		wpa-supplicant \
 		zxing-cpp \
 "
 
 RDEPENDS:${PN} = "\
         ttf-dejavu-sans-condensed \
         variod \
+        xcsoar-system-tools \
         xkeyboard-config \
 "
 

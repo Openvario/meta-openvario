@@ -86,11 +86,8 @@ function seed_xcsoar_data() {
 
 function start_app_once() {
     case "$main_app" in
-        "OpenSoar")
-            /usr/bin/OpenSoar -fly -datapath=data/OpenSoarData
-            ;;
-        "xcsoar"|"XCSoar")
-            # XCSoar reads input devices directly. Suppress the terminal's
+        "OpenSoar"|"xcsoar"|"XCSoar")
+            # The apps read input devices directly. Suppress the terminal's
             # independent echo so key presses cannot fill the console.
             APP_TTY_STATE=$(stty -g 2>/dev/null) || APP_TTY_STATE=
             if [ -n "$APP_TTY_STATE" ]; then
@@ -98,7 +95,11 @@ function start_app_once() {
             fi
             # Clear tty1 before graphics mode so Quit cannot reveal an old dialog.
             printf '\033[2J\033[H'
-            /usr/bin/xcsoar -fly -touchscreen -datapath=data/XCSoarData
+            if [ "$main_app" = OpenSoar ]; then
+                /usr/bin/OpenSoar -fly -datapath=data/OpenSoarData
+            else
+                /usr/bin/xcsoar -fly -touchscreen -datapath=data/XCSoarData
+            fi
             ;;
         *)
             echo "Unknown main_app '$main_app'" >&2
@@ -107,9 +108,7 @@ function start_app_once() {
     esac
 
     local rc=$?
-    case "$main_app" in
-        "xcsoar"|"XCSoar") restore_app_tty ;;
-    esac
+    restore_app_tty
     /usr/bin/sync-display-config.sh 2>/dev/null || true
     return "$rc"
 }
@@ -119,15 +118,11 @@ function start_app() {
         start_app_once
         local rc=$?
 
-        # Restart only after consuming an exclusive XCSoar request.
-        case "$main_app" in
-            "xcsoar"|"XCSoar")
-                if /usr/libexec/openvario/xcsoar-exclusive-handoff run \
-                    "$XCSOAR_EXCLUSIVE_HANDOFF_DIR"; then
-                    continue
-                fi
-                ;;
-        esac
+        # Restart only after consuming an exclusive system-tool request.
+        if /usr/libexec/openvario/xcsoar-exclusive-handoff run \
+            "$XCSOAR_EXCLUSIVE_HANDOFF_DIR"; then
+            continue
+        fi
         return "$rc"
     done
 }
