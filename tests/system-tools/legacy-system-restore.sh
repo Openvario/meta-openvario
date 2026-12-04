@@ -27,7 +27,7 @@ sed -e "s|/bin/systemctl|$workspace/bin/systemctl|g" \
     -e "s|/usb/|$workspace/usb/|g" \
     "$repo/recipes-apps/ovmenu-ng-skripts/files/transfer-system.sh" \
     > "$workspace/transfer-system.sh"
-if PATH="$workspace/bin:$PATH" sh "$workspace/transfer-system.sh" restore OpenSoar \
+if PATH="$workspace/bin:$PATH" bash "$workspace/transfer-system.sh" restore OpenSoar \
     > "$workspace/output" 2>&1; then exit 1; fi
 grep -q 'Legacy system restore is unavailable' "$workspace/output"
 grep -q 'No files were changed' "$workspace/output"
@@ -37,7 +37,7 @@ printf '%s\n' 'Legacy system restore is rejected before running any transfer com
 mkdir -p "$workspace/root/.xcsoar" "$workspace/sys/class/backlight/lcd"
 printf 'profile\n' > "$workspace/root/.xcsoar/test.prf"
 printf '8\n' > "$workspace/sys/class/backlight/lcd/brightness"
-PATH="$workspace/bin:$PATH" sh "$workspace/transfer-system.sh" backup OpenSoar \
+PATH="$workspace/bin:$PATH" bash "$workspace/transfer-system.sh" backup OpenSoar \
     > "$workspace/output" 2>&1
 test "$(grep -c '/rsync ' "$RESTORE_COMMANDS")" = 1
 grep -Fx "$workspace/root" "$RESTORE_COMMANDS.files" >/dev/null

@@ -8,11 +8,12 @@ APP_TTY_STATE=
 
 INPUT=/tmp/menu.sh.$$
 
-cd "$HOME"
+cd "$HOME" || exit 1
 
-trap "restore_app_tty; rm -f $INPUT; exit" SIGHUP SIGINT SIGTERM
+trap 'restore_app_tty; rm -f "$INPUT"; exit' SIGHUP SIGINT SIGTERM
 
 # Load boot config for main_app selection
+# shellcheck source=/dev/null
 source /boot/config.uEnv
 
 #==============================================================================
@@ -28,13 +29,13 @@ function restore_app_tty() {
 
 function error_stop() {
   echo "Error-Stop: $1"
-  read -p "Press enter to continue"
+  read -r -p "Press enter to continue"
 }
 
 function do_shell() {
     printf '\033[?25h'
     clear
-    cd
+    cd || return
 
     # Redirect stderr to stdout because stderr is connected to
     # systemd-journald, which breaks interactive shells.
@@ -86,11 +87,8 @@ function seed_xcsoar_data() {
 
 function start_app_once() {
     case "$main_app" in
-        "OpenSoar")
-            /usr/bin/OpenSoar -fly -datapath=data/OpenSoarData
-            ;;
-        "xcsoar"|"XCSoar")
-            # XCSoar reads input devices directly. Suppress the terminal's
+        "OpenSoar"|"xcsoar"|"XCSoar")
+            # The apps read input devices directly. Suppress the terminal's
             # independent echo so key presses cannot fill the console.
             APP_TTY_STATE=$(stty -g 2>/dev/null) || APP_TTY_STATE=
             if [ -n "$APP_TTY_STATE" ]; then
@@ -98,7 +96,11 @@ function start_app_once() {
             fi
             # Clear tty1 before graphics mode so Quit cannot reveal an old dialog.
             printf '\033[2J\033[H'
-            /usr/bin/xcsoar -fly -touchscreen -datapath=data/XCSoarData
+            if [ "$main_app" = OpenSoar ]; then
+                /usr/bin/OpenSoar -fly -datapath=data/OpenSoarData
+            else
+                /usr/bin/xcsoar -fly -touchscreen -datapath=data/XCSoarData
+            fi
             ;;
         *)
             echo "Unknown main_app '$main_app'" >&2
@@ -107,9 +109,7 @@ function start_app_once() {
     esac
 
     local rc=$?
-    case "$main_app" in
-        "xcsoar"|"XCSoar") restore_app_tty ;;
-    esac
+    restore_app_tty
     /usr/bin/sync-display-config.sh 2>/dev/null || true
     return "$rc"
 }
@@ -119,29 +119,13 @@ function start_app() {
         start_app_once
         local rc=$?
 
-        # Restart only after consuming an exclusive XCSoar request.
-        case "$main_app" in
-            "xcsoar"|"XCSoar")
-                if /usr/libexec/openvario/xcsoar-exclusive-handoff run \
-                    "$XCSOAR_EXCLUSIVE_HANDOFF_DIR"; then
-                    continue
-                fi
-                ;;
-        esac
+        # Restart only after consuming an exclusive system-tool request.
+        if /usr/libexec/openvario/xcsoar-exclusive-handoff run \
+            "$XCSOAR_EXCLUSIVE_HANDOFF_DIR"; then
+            continue
+        fi
         return "$rc"
     done
-}
-
-# Update variod only when the user changes the selected application.
-function configure_variod_for_app() {
-    case "$1" in
-        "OpenSoar")
-            systemctl enable --now variod.service 2>/dev/null || true
-            ;;
-        "xcsoar"|"XCSoar")
-            systemctl disable --now variod.service 2>/dev/null || true
-            ;;
-    esac
 }
 
 function persist_main_app() {
@@ -161,14 +145,12 @@ function select_app() {
     # On first boot, give a 60s countdown defaulting to XCSoar.
     # Users without a touchscreen cannot interact with the menu.
     if [ -z "$main_app" ]; then
-        dialog --nook --nocancel --backtitle "OpenVario" \
+        if dialog --nook --nocancel --backtitle "OpenVario" \
                 --pause "Starting XCSoar in 60 seconds...\n\nPress [ESC] to select a different application." \
-        12 50 60 2>&1
-        if [ $? -eq 0 ]; then
+                12 50 60 2>&1; then
             # Timeout expired — default to XCSoar
             main_app="xcsoar"
             persist_main_app "$main_app" || return
-            configure_variod_for_app "$main_app"
             exec /usr/bin/ovmenu-ng.sh
         fi
     fi
@@ -181,7 +163,8 @@ function select_app() {
             XCSoar    "Start XCSoar" \
             Terminal  "Go to terminal" 2>"${INPUT}"
 
-    local choice=$(<"${INPUT}")
+    local choice
+    choice=$(<"${INPUT}")
 
     case "$choice" in
         Terminal) do_shell; return ;;
@@ -192,7 +175,6 @@ function select_app() {
 
     if [ "$new_app" != "$main_app" ]; then
         persist_main_app "$new_app" || return
-        configure_variod_for_app "$new_app"
     fi
 
     # Re-exec the dispatcher with the new selection
@@ -210,6 +192,7 @@ fi
 
 case "$main_app" in
     "OpenSoar")
+        # shellcheck source=/dev/null
         source /usr/bin/ovmenu-ng-opensoar.sh
         ;;
     "xcsoar"|"XCSoar")

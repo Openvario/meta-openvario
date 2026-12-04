@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# One-shot: the image no longer ships variod, which passed sensord's data on
+# from 4353 to a TCP listener on 4352.  In OpenSoar and XCSoar profiles with
+# an active 4352 listener, turn on the built-in audio vario and point that
+# listener at 4353, unless there are several or one already uses 4353 (also
+# the default).  Profiles that cannot be rewritten are reported and skipped.
+
+# shellcheck source=/dev/null
+. "${OV_PATHS:-/usr/libexec/openvario/paths.sh}" || exit 1
+STAMP=$SYSTEM_DIR/variod-profiles-migrated
+[ -e "$STAMP" ] && exit 0
+
+for profile in "$DATA_DIR"/OpenSoarData/*.prf "$DATA_DIR"/OpenSoarData/profiles/*.prf \
+		"$DATA_DIR"/XCSoarData/*.prf "$DATA_DIR"/XCSoarData/profiles/*.prf; do
+	[ -f "$profile" ] || continue
+	new=$profile.new
+	awk -F= '
+		{ n = $1; v = $2; sub(/\r$/, "", v); gsub(/"/, "", v) }
+		NR == FNR {
+			if (sub(/Type$/, "", n) && v == "tcp_listener") listener[n] = 1
+			if (sub(/TCPPort$/, "", n)) port[n] = v
+			if (sub(/Enabled$/, "", n) && v ~ /^0/) off[n] = 1
+			next
+		}
+		FNR == 1 {
+			for (n in listener) if (!(n in off)) {
+				if (port[n] == "4352") { variod++; old = n }
+				else if (port[n] !~ /^[0-9]/ || port[n] == "4353") taken = 1
+			}
+			move = variod == 1 && !taken
+		}
+		move && $1 == old "TCPPort" { print $1 "=\"4353\""; next }
+		variod && $1 == "AudioVario2" { print "AudioVario2=\"1\""; audio = 1; next }
+		{ print }
+		END { if (variod && !audio) print "AudioVario2=\"1\"" }' "$profile" "$profile" > "$new" &&
+		{ cmp -s "$profile" "$new" || mv "$new" "$profile"; } ||
+		echo "Could not move profile $profile from variod to sensord." >&2
+	rm -f "$new"
+done
+
+mkdir -p "${STAMP%/*}" && touch "$STAMP" && sync
