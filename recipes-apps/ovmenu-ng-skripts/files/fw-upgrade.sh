@@ -22,7 +22,7 @@ TIMESTAMP_3_19=1695000000
 
 # SD card:
 TARGET=/dev/mmcblk0
-IMAGEFILE=""
+IMAGEFILE="${1:-}"
 TARGET_HW="0000"
 TARGET_FW_VERSION=0
 BASE_HW="0000"
@@ -45,10 +45,9 @@ WITH_DATA_BACKUP=No
 DISPLAY_ROTATION=No
 
 BATCH_PATH=$(dirname $0)
-if [ -z "$1" ]; then
-  $0 "This is a try with '$UPGRADE_CFG'"
-  # if you call this a 2nd time (with a newer file...) don't make it again
-  exit
+if [ -n "$IMAGEFILE" ] && [ ! -f "$IMAGEFILE" ]; then
+  echo "Firmware image not found: $IMAGEFILE" >&2
+  exit 1
 fi
 #------------------------------------------------------------------------------
 function error_stop() {
@@ -134,20 +133,30 @@ function vercomp() {
 
 #------------------------------------------------------------------------------
 function select_image() {
+  if [ -z "$IMAGEFILE" ]; then
   search_array=()
   let count=0 # define counting variable
   files=()        # define file array 
   files_nice=()   # define array with index + file description for dialogdialog
 
-  if [ -d data ]; then
-    search_array+=("data"  "(data)")
+  if [ -d data/download ]; then
+    search_array+=("data/download" "(data)")
   fi
-  if [ -d "$HOME" ]; then
-    search_array+=("$HOME"  "(intern)")
+  if [ -d data/images ]; then
+    search_array+=("data/images" "(staged)")
   fi
-  search_array+=("$USB_OPENVARIO"  "(USB)")
+  if [ -d "$HOME/download" ]; then
+    search_array+=("$HOME/download" "(intern)")
+  fi
+  if [ -d "$HOME/images" ]; then
+    search_array+=("$HOME/images" "(intern)")
+  fi
+  search_array+=("$USB_OPENVARIO/images" "(USB)")
+  if [ -d "$USB_OPENVARIO/download" ]; then
+    search_array+=("$USB_OPENVARIO/download" "(USB)")
+  fi
   for ((i=0; i<${#search_array[*]}; i=i+2)); do
-    images=${search_array[$i]}/images/O*V*-*.gz
+    images="${search_array[$i]}/O*V*-*.gz"
     extension=${search_array[$i+1]}
     echo "$images:        $extension"
 #------------------------------------------------------------------------------
@@ -204,6 +213,8 @@ function select_image() {
         echo "no image file(s) found"
         IMAGEFILE=""
     fi
+
+  fi
 
     clear
     if [ ! -e "$IMAGEFILE" ]; then
@@ -304,6 +315,46 @@ function select_image() {
     DISPLAY_ROTATION=Yes
     debug_stop "Display-Rotation has to be changed!"
   fi
+}
+
+#------------------------------------------------------------------------------
+# Recovery and the next boot source IMAGEFILE from upgrade.cfg.
+function check_image_name() {
+  case "$IMAGE_NAME" in
+    ''|*[!A-Za-z0-9._-]*)
+      error_stop "Unsupported image file name '$IMAGE_NAME'"
+      return 1;;
+  esac
+}
+
+# Recovery looks for the image only in data/images, then in the stick's
+# images directory, so stage any other selection in data/images.
+function stage_for_recovery() {
+  local staged="$HOME/data/images/$IMAGE_NAME"
+  check_image_name || return 1
+  [ "$IMAGEFILE" -ef "$staged" ] && return 0
+  # Recovery streams images from the stick itself, but prefers data/images.
+  if [ "$IMAGEFILE" -ef "$USB_OPENVARIO/images/$IMAGE_NAME" ]; then
+    if [ -e "$staged" ]; then
+      error_stop "data/images also holds '$IMAGE_NAME'; remove it first"
+      return 1
+    fi
+    return 0
+  fi
+  # ln and cp would put the image inside a directory of that name.
+  if [ -d "$staged" ] || ! mkdir -p "${staged%/*}"; then
+    error_stop "Cannot stage '$IMAGE_NAME' for recovery"
+    return 1
+  fi
+  # Replace the old file only once the new one is complete.
+  if ! { ln -f "$IMAGEFILE" "$staged.part" 2>/dev/null ||
+         cp -f "$IMAGEFILE" "$staged.part"; } ||
+     ! mv -f "$staged.part" "$staged"; then
+    rm -f "$staged.part"
+    error_stop "Cannot stage '$IMAGE_NAME' for recovery"
+    return 1
+  fi
+  sync
 }
 
 
@@ -693,6 +744,7 @@ select_image
 # Complete Update
 if [ -f "${IMAGEFILE}" ]; then
     echo "Start..."
+    check_image_name || exit 1
 
     if [ "$FW_TYPE_BASE" = "1" ]; then # Base is old, delete all nmea logs (log folder)
     # because this can be very big and destroy the upgrade...    
@@ -728,7 +780,7 @@ if [ -f "${IMAGEFILE}" ]; then
     echo "$DIALOG_TEXT"
     case $INPUT in
         0) 
-            start_upgrade;;
+            stage_for_recovery && start_upgrade;;
         *) echo "Upgrade interrupted!" ;;
     esac
 

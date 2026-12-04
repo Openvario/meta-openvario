@@ -12,6 +12,7 @@ bash "$repo/tests/system-tools/persistence.sh"
 bash "$repo/tests/system-tools/legacy-system-restore.sh"
 bash "$repo/tests/system-tools/boot-projection-race.sh"
 bash "$repo/tests/system-tools/backup-selection.sh"
+bash "$repo/tests/system-tools/firmware-selection.sh"
 workspace=$(mktemp -d /tmp/ov-system-tools-test.XXXXXX)
 trap 'rm -rf -- "$workspace"' EXIT
 mkdir "$workspace/bin"

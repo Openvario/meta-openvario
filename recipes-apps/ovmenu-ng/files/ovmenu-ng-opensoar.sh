@@ -13,7 +13,14 @@ do
      0) select_app ;;
      201) /sbin/reboot ;;
      202) /sbin/poweroff ;;
-     205) /usr/bin/fw-upgrade.sh ;;
+     205)
+        # OpenSoar stages its selected image as the only file here.
+        firmware_images=("$HOME"/data/images/*.img.gz)
+        if [ "${#firmware_images[@]}" -eq 1 ] && [ -f "${firmware_images[0]}" ]; then
+          /usr/bin/fw-upgrade.sh "${firmware_images[0]}"
+        else
+          /usr/bin/fw-upgrade.sh
+        fi ;;
      1 | 134 | 138 | 139)
         echo
         error_stop "Crash in OpenSoar with exit value: $exit_value"
