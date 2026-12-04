@@ -1,0 +1,13 @@
+[Unit]
+Description=Move OpenSoar and XCSoar profiles from variod to sensord
+Requires=ov-system-init.service
+After=ov-system-init.service
+Before=ovmenu-ng.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/openvario/variod-profile-migration
+
+[Install]
+WantedBy=multi-user.target

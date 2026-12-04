@@ -128,18 +128,6 @@ function start_app() {
     done
 }
 
-# Update variod only when the user changes the selected application.
-function configure_variod_for_app() {
-    case "$1" in
-        "OpenSoar")
-            systemctl enable --now variod.service 2>/dev/null || true
-            ;;
-        "xcsoar"|"XCSoar")
-            systemctl disable --now variod.service 2>/dev/null || true
-            ;;
-    esac
-}
-
 function persist_main_app() {
     local new_app=$1
 
@@ -163,7 +151,6 @@ function select_app() {
             # Timeout expired — default to XCSoar
             main_app="xcsoar"
             persist_main_app "$main_app" || return
-            configure_variod_for_app "$main_app"
             exec /usr/bin/ovmenu-ng.sh
         fi
     fi
@@ -188,7 +175,6 @@ function select_app() {
 
     if [ "$new_app" != "$main_app" ]; then
         persist_main_app "$new_app" || return
-        configure_variod_for_app "$new_app"
     fi
 
     # Re-exec the dispatcher with the new selection

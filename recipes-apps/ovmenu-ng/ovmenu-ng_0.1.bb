@@ -20,6 +20,7 @@ RDEPENDS:${PN} = " \
 	rsync \
 	ovmenu-ng-skripts \
 	ov-system-init \
+	ov-data-storage-paths \
 	autofs-config \
 "
 
@@ -36,6 +37,8 @@ SRC_URI = "\
 	file://ovmenu-ng.sh \
 	file://ovmenu-ng-opensoar.sh \
 	file://xcsoar-exclusive-handoff \
+	file://variod-profile-migration \
+	file://variod-profile-migration.service \
 	file://openvario.rc \
 	file://${BPN}.service \
 	file://disable_dropbear.preset \
@@ -54,12 +57,15 @@ do_install() {
 	install -d ${D}${libexecdir}/openvario
 	install -m 0755 ${S}/xcsoar-exclusive-handoff \
 		${D}${libexecdir}/openvario/xcsoar-exclusive-handoff
+	install -m 0755 ${S}/variod-profile-migration \
+		${D}${libexecdir}/openvario/variod-profile-migration
 	install -d ${D}${ROOT_HOME}
 	install -d ${D}${ROOT_HOME}/.xcsoar
 	install -d ${D}${ROOT_HOME}/data  # mount dir for data partition!
 	install -m 0755 ${S}/openvario.rc ${D}${ROOT_HOME}/.dialogrc
 	install -d ${D}${systemd_unitdir}/system
 	install -m 0644 ${WORKDIR}/ovmenu-ng.service ${D}${systemd_unitdir}/system
+	install -m 0644 ${WORKDIR}/variod-profile-migration.service ${D}${systemd_unitdir}/system
 
 	# TODO: move this preset file to a more appropriate recipe
 	install -d ${D}${systemd_unitdir}/system-preset
@@ -67,12 +73,13 @@ do_install() {
 
 }
 
-SYSTEMD_SERVICE:${PN} = "${PN}.service"
+SYSTEMD_SERVICE:${PN} = "${PN}.service variod-profile-migration.service"
 
 FILES:${PN} = " \
 	${bindir}/ovmenu-ng.sh \
 	${bindir}/ovmenu-ng-opensoar.sh \
 	${libexecdir}/openvario/xcsoar-exclusive-handoff \
+	${libexecdir}/openvario/variod-profile-migration \
 	${ROOT_HOME}/.dialogrc \
 	${systemd_unitdir}/system-preset/50-disable_dropbear.preset \
 	${ROOT_HOME}/.xcsoar/ \

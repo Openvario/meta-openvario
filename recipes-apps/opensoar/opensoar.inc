@@ -36,7 +36,6 @@ DEPENDS = "	\
 
 RDEPENDS:${PN} = "\
         ttf-dejavu-sans-condensed \
-        variod \
         xcsoar-system-tools \
         xkeyboard-config \
 "
