@@ -15,7 +15,7 @@
 # -language settings
 # -dropbear settings
 # -SSH, variod and sensord status
-# 
+#
 # backups are stored at USB stick at:
 # openvario/backup/<MAC address of eth0>/
 # So you can store backups from more than one OV on the same stick!
@@ -85,18 +85,18 @@ export XCSOAR_PATH=/home/root/.xcsoar
 BACKUP=openvario/backup
 
 # MAC address of the Ethernet device eth0 to do a separate backup
-MAC=`ip li|grep -A 1 eth0|tail -n 1|cut -d ' ' -f 6|sed -e s/:/-/g`
+MAC=$(ip li|grep -A 1 eth0|tail -n 1|cut -d ' ' -f 6|sed -e s/:/-/g)
 
 case "$TRANSFER_OPTION" in
 backup)
 	echo ' [##========] System check ...'
-	
-	# Store SSH status 
+
+	# Store SSH status
 	if   /bin/systemctl --quiet is-enabled dropbear.socket
 	then	echo enabled
 	elif /bin/systemctl --quiet is-active  dropbear.socket
 	then	echo temporary
-	else	echo disabled  
+	else	echo disabled
 	fi > /home/root/ssh-status
 
 	# Store variod and sensord status
@@ -104,26 +104,26 @@ backup)
 	do
 		if /bin/systemctl --quiet is-enabled $DAEMON
 		then echo  enabled
-		else echo disabled  
+		else echo disabled
 		fi > /home/root/$DAEMON-status
 	done
-	
+
 	# Store if profiles are protected or not
 	if command -v lsattr >/dev/null 2>&1;
 	then
-	PROFILE= find "$XCSOAR_PATH" -maxdepth 1 -type f -name '*.prf' -exec sh -c '
-	for PROFILE; 
+	find "$XCSOAR_PATH" -maxdepth 1 -type f -name '*.prf' -exec sh -c '
+	for PROFILE;
 	do
 		mkdir -p /home/root/profile-settings
 		PROFILE_FILE=`basename "$PROFILE"`
 		PROFILE_NAME=${PROFILE_FILE%.*}
 		if command -v lsattr >/dev/null 2>&1; then
-			if lsattr "$PROFILE" | cut -b 5 | fgrep -q i; 
+			if lsattr "$PROFILE" | cut -b 5 | fgrep -q i;
 			then echo protected
 			else echo unprotected
-			fi > /home/root/profile-settings/$PROFILE_NAME 
+			fi > /home/root/profile-settings/$PROFILE_NAME
 		else
-			echo 'lsattr' is NOT available
+			echo lsattr is NOT available
 		fi
 	done
 	' -- {} +
@@ -137,7 +137,7 @@ backup)
 	# We use --checksum here due to cubieboards not having an rtc clock
         if [ -f /etc/udev/rules.d/libinput-ts.rules ]; then LIBINPUT_RULES="/etc/udev/rules.d/libinput-ts.rules"; fi
         if [ -f /etc/pointercal ]; then POINTERCAL=/etc/pointercal; fi
-	if 
+	if
 		rsync --files-from - --archive --recursive --quiet \
 			--relative --mkpath --checksum --safe-links --progress "${DATA_FILTERS[@]}" \
 			/ "$USB_PATH/$BACKUP/$MAC"/ <<-LISTE
@@ -149,13 +149,13 @@ backup)
 				$LIBINPUT_RULES
 				$POINTERCAL
 			LISTE
-		test ${RSYNC_EXIT:=$?} -eq 0
+		test "${RSYNC_EXIT:=$?}" -eq 0
 	then
 		echo ' [######====] All files and settings have been backed up.'
-	else 
+	else
 		>&2 echo " An rsync error $RSYNC_EXIT has occurred!"
 	fi;;
-	
+
 *)
 	>&2 echo "not valid calling parameter: $TRANSFER_OPTION"
 	exit 1;;
@@ -165,4 +165,4 @@ esac
 echo ' [#########=] Please wait a moment, synchronization is not yet complete!'
 sync
 echo ' [##########] DONE !! ---------------------------------------------------'
-exit $RSYNC_EXIT
+exit "$RSYNC_EXIT"

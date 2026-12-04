@@ -8,11 +8,12 @@ APP_TTY_STATE=
 
 INPUT=/tmp/menu.sh.$$
 
-cd "$HOME"
+cd "$HOME" || exit 1
 
-trap "restore_app_tty; rm -f $INPUT; exit" SIGHUP SIGINT SIGTERM
+trap 'restore_app_tty; rm -f "$INPUT"; exit' SIGHUP SIGINT SIGTERM
 
 # Load boot config for main_app selection
+# shellcheck source=/dev/null
 source /boot/config.uEnv
 
 #==============================================================================
@@ -28,13 +29,13 @@ function restore_app_tty() {
 
 function error_stop() {
   echo "Error-Stop: $1"
-  read -p "Press enter to continue"
+  read -r -p "Press enter to continue"
 }
 
 function do_shell() {
     printf '\033[?25h'
     clear
-    cd
+    cd || return
 
     # Redirect stderr to stdout because stderr is connected to
     # systemd-journald, which breaks interactive shells.
@@ -156,10 +157,9 @@ function select_app() {
     # On first boot, give a 60s countdown defaulting to XCSoar.
     # Users without a touchscreen cannot interact with the menu.
     if [ -z "$main_app" ]; then
-        dialog --nook --nocancel --backtitle "OpenVario" \
+        if dialog --nook --nocancel --backtitle "OpenVario" \
                 --pause "Starting XCSoar in 60 seconds...\n\nPress [ESC] to select a different application." \
-        12 50 60 2>&1
-        if [ $? -eq 0 ]; then
+                12 50 60 2>&1; then
             # Timeout expired — default to XCSoar
             main_app="xcsoar"
             persist_main_app "$main_app" || return
@@ -176,7 +176,8 @@ function select_app() {
             XCSoar    "Start XCSoar" \
             Terminal  "Go to terminal" 2>"${INPUT}"
 
-    local choice=$(<"${INPUT}")
+    local choice
+    choice=$(<"${INPUT}")
 
     case "$choice" in
         Terminal) do_shell; return ;;
@@ -205,6 +206,7 @@ fi
 
 case "$main_app" in
     "OpenSoar")
+        # shellcheck source=/dev/null
         source /usr/bin/ovmenu-ng-opensoar.sh
         ;;
     "xcsoar"|"XCSoar")

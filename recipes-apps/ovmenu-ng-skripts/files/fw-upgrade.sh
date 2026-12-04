@@ -33,14 +33,14 @@ fi
 #------------------------------------------------------------------------------
 function error_stop() {
     echo "Error-Stop: $1"
-    read -p "Press enter to continue"
+    read -r -p "Press enter to continue"
 }
 
 #------------------------------------------------------------------------------
 function debug_stop() {
     if [ "$DEBUG_STOP" = "Yes" ]; then
       echo "Debug-Stop: $1"
-      read -p "Press enter to continue"
+      read -r -p "Press enter to continue"
     fi
 }
 
@@ -55,7 +55,7 @@ function printv() {
 function vercomp() {
     printv "compare '$1' vs. '$2'"
     printv "---------------------"
-    if [[ $1 == $2 ]]
+    if [[ $1 == "$2" ]]
     then
         # debug_stop "equal!"
         return 0 # equal
@@ -68,10 +68,10 @@ function vercomp() {
     for ((i=0; i<4; i++))
     do
         # fill empty fields in ver1 with zeros
-        if [ -z ${ver1[i]} ]; then ver1[i]=0; fi
-        if [ -z ${ver2[i]} ]; then ver2[i]=0; fi
+        if [ -z "${ver1[i]}" ]; then ver1[i]=0; fi
+        if [ -z "${ver2[i]}" ]; then ver2[i]=0; fi
     done
-    
+
     if (( ${#ver1[0]} > 4 ))
     then
        # with fw 17119 make version 0.17119 for a correct compare
@@ -97,12 +97,12 @@ function vercomp() {
             # fill empty fields in ver2 with zeros
             ver2[i]=0
         fi
-        if ((${ver1[i]} > ${ver2[i]}))
+        if ((ver1[i] > ver2[i]))
         then
             # debug_stop "greater then"
-            return 2 # greater 
+            return 2 # greater
         fi
-        if ((${ver1[i]} < ${ver2[i]}))
+        if ((ver1[i] < ver2[i]))
         then
             # debug_stop "lower then"
             return 1 # lower
@@ -116,8 +116,8 @@ function vercomp() {
 function select_image() {
   if [ -z "$IMAGEFILE" ]; then
   search_array=()
-  let count=0 # define counting variable
-  files=()        # define file array 
+  count=0 # define counting variable
+  files=()        # define file array
   files_nice=()   # define array with index + file description for dialogdialog
 
   if [ -d data/download ]; then
@@ -141,23 +141,24 @@ function select_image() {
     extension=${search_array[$i+1]}
     echo "$images:        $extension"
 #------------------------------------------------------------------------------
-    while read -r line; do # process file by file
-        let count=$count+1
-        files+=($count "$line")
-        filename=$(basename "$line") 
-        temp1=$(echo $filename | grep -oE '[0-9]{5}')
+    for line in "${search_array[$i]}"/O*V*-*.gz; do # process file by file
+        [ -e "$line" ] || continue
+        ((count++))
+        files+=("$count" "$line")
+        filename=$(basename "$line")
+        temp1=$(echo "$filename" | grep -oE '[0-9]{5}')
         if [ -n "$temp1" ]; then
-            teststr=$(echo $filename | awk -F'-ipk-|.rootfs' '{print $2}')
+            teststr=$(echo "$filename" | awk -F'-ipk-|.rootfs' '{print $2}')
             # teststr is now: 17119-openvario-57-lvds[-testing]
-            temp2=$(echo $teststr | awk -F'-openvario-|-testing' '{print $2}')
+            temp2=$(echo "$teststr" | awk -F'-openvario-|-testing' '{print $2}')
         else
             # the complete (new) filename without extension
-            # temp1=$(echo $filename | awk -F'/|.img' '{print $4}')
+            # temp1=$(echo "$filename" | awk -F'/|.img' '{print $4}')
             temp1=${filename}
         fi
         # grep the buzzword 'testing'
-        temp3=$(echo $filename | grep -o "testing")
-        
+        temp3=$(echo "$filename" | grep -o "testing")
+
         if [ -n "$temp2" ]; then
             temp="$temp1 hw=$temp2"
         else
@@ -166,30 +167,30 @@ function select_image() {
         if [ -n "$temp3" ]; then
             temp="$temp ($temp3)"
         fi
-        files_nice+=($count "$temp $extension") # selection index + name
-    done < <( ls -1 $images )
+        files_nice+=("$count" "$temp $extension") # selection index + name
+    done
 #------------------------------------------------------------------------------
   done
-  if [ -n "$files" ]; then
+  if [ "${#files[@]}" -gt 0 ]; then
     dialog --backtitle "Selection upgrade image from file list" \
       --title "Select image" \
       --menu "Use [UP/DOWN] keys to move, ENTER to select" \
       18 60 12 "${files_nice[@]}" 2> "${SELECTION}"
       TEST=$?
-    if [ ! "$TEST" = "0" ]; then 
+    if [ ! "$TEST" = "0" ]; then
       clear
       echo "Cancel Selection..."
-      exit 
+      exit
     fi
-        read SELECTED < ${SELECTION}
-        let INDEX=$SELECTED+$SELECTED-1  # correct pointer in the arrays
+        read -r SELECTED < "${SELECTION}"
+        INDEX=$((SELECTED + SELECTED - 1))  # correct pointer in the arrays
 
         # IMAGEFILE=$(readlink -f $(ls -1 $images |sed -n "$(<${SELECTION}) p"))
         IMAGEFILE="${files[$INDEX]}"
         echo "-------------------------"
         echo "SELECTED  = ${files_nice[$INDEX]}"
         echo "IMAGEFILE = $IMAGEFILE"
-        
+
     else
         echo "no image file(s) found"
         IMAGEFILE=""
@@ -207,15 +208,15 @@ function select_image() {
       fi
       exit
     else
-    IMAGE_NAME="$(basename $IMAGEFILE)"
-    TESTING=$(echo $IMAGE_NAME | grep -o "testing")
+    IMAGE_NAME="$(basename "$IMAGEFILE")"
+    TESTING=$(echo "$IMAGE_NAME" | grep -o "testing")
     # grep the buzzword 'testing'
-    TARGET_FW_VERSION=$(echo $IMAGE_NAME | grep -oE '[0-9]{5}')
+    TARGET_FW_VERSION=$(echo "$IMAGE_NAME" | grep -oE '[0-9]{5}')
     if [ -n "$TARGET_FW_VERSION" ]; then
       # find the part between '-ipk- and .rootfs
-      teststr=$(echo $IMAGE_NAME | awk -F'-ipk-|.rootfs' '{print $2}')
+      teststr=$(echo "$IMAGE_NAME" | awk -F'-ipk-|.rootfs' '{print $2}')
       # teststr is now: 17119-openvario-57-lvds[-testing]
-      TARGET_HW=$(echo $teststr | awk -F'-openvario-|-testing' '{print $2}')
+      TARGET_HW=$(echo "$teststr" | awk -F'-openvario-|-testing' '{print $2}')
       case $TARGET_HW in
           57lvds | 57-lvds)         TARGET_HW="CH57";;
           7-CH070)                  TARGET_HW="CH70";;
@@ -225,32 +226,32 @@ function select_image() {
           *)                        TARGET_HW="'$TARGET_HW' (unknown)";;
       esac
     else
-      # grep a version in form '##.##.##-##' like '3.0.2-20' 
-      TARGET_FW_VERSION=$(echo $IMAGE_NAME | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[-][0-9A-Z]+')
+      # grep a version in form '##.##.##-##' like '3.0.2-20'
+      TARGET_FW_VERSION=$(echo "$IMAGE_NAME" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[-][0-9A-Z]+')
       if [ -z "$TARGET_FW_VERSION" ]; then
-        # ... or in form '##.##.##.##' like '3.2.20.1' 
-        TARGET_FW_VERSION=$(echo $IMAGE_NAME | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[.][0-9A-Z]+')
+        # ... or in form '##.##.##.##' like '3.2.20.1'
+        TARGET_FW_VERSION=$(echo "$IMAGE_NAME" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[.][0-9A-Z]+')
       fi
       if [ -z "$TARGET_FW_VERSION" ]; then
-        # ... or in form '##.##.##' like '3.0.2' 
-        TARGET_FW_VERSION=$(echo $IMAGE_NAME | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+')
+        # ... or in form '##.##.##' like '3.0.2'
+        TARGET_FW_VERSION=$(echo "$IMAGE_NAME" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+')
       fi
       if [ -z "$TARGET_FW_VERSION" ]; then
-        # ... or in form '##.##' like '3.23' 
-        TARGET_FW_VERSION=$(echo $IMAGE_NAME | grep -oE '[0-9]+[.][0-9]+')
+        # ... or in form '##.##' like '3.23'
+        TARGET_FW_VERSION=$(echo "$IMAGE_NAME" | grep -oE '[0-9]+[.][0-9]+')
       fi
       if [ -z "$TARGET_FW_VERSION" ]; then
         error_stop "TARGET_FW_VERSION NOT detected from $IMAGE_NAME! "
       fi
-      TARGET_HW=$(echo $IMAGE_NAME | awk -F'-CB2-|.img' '{print $2}')
+      TARGET_HW=$(echo "$IMAGE_NAME" | awk -F'-CB2-|.img' '{print $2}')
       # awk is splitting 'OV-3.0.2.20-CB2-CH57.img.gz' in:
-      # OV-3.0.2.20', 'CH57', '.gz' (-CB2- and .img are cutted out) 
+      # OV-3.0.2.20', 'CH57', '.gz' (-CB2- and .img are cutted out)
       # if [ $TARGET_HW in ("CH57", CH70", PQ70", AM70s", AM43") ]; then
       #  TARGET_HW="$TARGET_HW"
-      # else 
+      # else
       case $TARGET_HW in
           CH57 | CH70 | PQ70 | AM70s | AM43 )
-                       TARGET_HW="$TARGET_HW";;
+                       ;;
           AM70_2 | AM70_DS2)
                        TARGET_HW="AM70s";;
           *)           TARGET_HW="'$TARGET_HW' (unknown)";;
@@ -351,7 +352,8 @@ function detect_base() {
            error_stop "'$PARTITION1/config.uEnv' don't exist!?!"
         fi
     fi
-    source $PARTITION1/config.uEnv
+    # shellcheck source=/dev/null
+    source "$PARTITION1/config.uEnv"
 
     # read 1st line in 'image-version-info'
     VERSION_INFO=$(head -n 1 $PARTITION1/image-version-info)
@@ -360,35 +362,35 @@ function detect_base() {
       printv "'$fdtfile' don't exist!?!"
       printv "What is to do???"
       # VERSION_INFO=$(head -n 1 $PARTITION1/image-version-info)
-      fdtfile=$(echo $VERSION_INFO | awk -F'-openvario-|-testing' '{print $3}')
-      if [ -z "$fdtfile" ]; then fdtfile=$(echo $VERSION_INFO | awk -F'-openvario-|-testing' '{print $2}'); fi
-      fdtfile=$(echo $fdtfile | awk -F'-201|202' '{print $1}')
+      fdtfile=$(echo "$VERSION_INFO" | awk -F'-openvario-|-testing' '{print $3}')
+      if [ -z "$fdtfile" ]; then fdtfile=$(echo "$VERSION_INFO" | awk -F'-openvario-|-testing' '{print $2}'); fi
+      fdtfile=$(echo "$fdtfile" | awk -F'-201|202' '{print $1}')
       fdtfile="openvario-$fdtfile"
-      BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]{5}')
+      BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]{5}')
       debug_stop "fdtfile = '$fdtfile'!!!!"
     else
       # 3.22:  # a main release (w/o '.0'
-      BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]+[.][0-9]+')
+      BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]+[.][0-9]+')
       if [ -z "$BASE_FW_VERSION" ]; then
       # 3.21.2: a prerelease before 3.22 - or a bugfix to 3.21
-        BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+')
+        BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+')
       fi
       if [ -z "$BASE_FW_VERSION" ]; then
       # 3.0.1-19: obsolete: a old and previous setup fw number
-        BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[-][0-9A-Z]+')
+        BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[-][0-9A-Z]+')
       fi
-      # 3.2.20.1: obsolete too, fw number only wit 2 or 3 parts allowed! 
+      # 3.2.20.1: obsolete too, fw number only wit 2 or 3 parts allowed!
       if [ -z "$BASE_FW_VERSION" ]; then
-        BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[.][0-9A-Z]+')
+        BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]+[.][0-9]+[.][0-9A-Z]+[.][0-9A-Z]+')
       fi
       if [ -z "$BASE_FW_VERSION" ]; then
         # this could be up to version 3.39.19 ( = '23229')
-        BASE_FW_VERSION=$(echo $VERSION_INFO | grep -oE '[0-9]{5}')
+        BASE_FW_VERSION=$(echo "$VERSION_INFO" | grep -oE '[0-9]{5}')
       fi
     fi
     if [ -z "$BASE_FW_VERSION" ]; then
         error_stop "BASE_FW_VERSION is empty!!!!"
-    fi    
+    fi
     case $(basename "$fdtfile" .dtb) in
         ov-ch57)      BASE_HW="CH57";;
         ov-ch70)      BASE_HW="CH70";;
@@ -409,7 +411,7 @@ function detect_base() {
         echo "BASE_FW_VERSION:        '$BASE_FW_VERSION'"
         echo "BASE_HW:                '$BASE_HW'"
         debug_stop
-}   
+}
 #------------------------------------------------------------------------------
 function save_system() {
     #================== System Config =======================================================
@@ -419,18 +421,18 @@ function save_system() {
     # delete an old 'recover_data':
     rm -rvf $RECOVER_DIR
     mkdir -p $RECOVER_DIR
-    
+
     rm -f $UPGRADE_CFG  # start with a new one
     # connman moved to ovmenu-recover.sh
 
     brightness=$(</sys/class/backlight/lcd/brightness)
-    if [ -n brightness ]; then
+    if [ -n "$brightness" ]; then
       echo "BRIGHTNESS = $brightness"
       echo "BRIGHTNESS=$brightness" >> $UPGRADE_CFG
     else
       echo "'brightness' doesn't exist"
       echo "BRIGHTNESS=9" >> $UPGRADE_CFG
-    fi 
+    fi
     ## if [ -f /lib/systemd/system-preset/50-disable_dropbear.preset ]; then
     ##     SSH_DAEMON=dropbear.socket
     ## else
@@ -441,7 +443,7 @@ function save_system() {
     ##     # the SSH_DAEMON still stay empty for the next loop:
     ##     SSH_DAEMON=
     ## fi
-    
+
     # Store variod, sensord and SSH status, is available
     for daemon in sensord variod dropbear.socket; do
       if /bin/systemctl --quiet is-enabled $daemon
@@ -453,25 +455,20 @@ function save_system() {
       echo $daemon=$d_state >> $UPGRADE_CFG
     done
 
+    # shellcheck disable=SC2154 # rotation comes from config.uEnv
     echo "ROTATION=\"$rotation\""
-    echo "ROTATION=\"$rotation\"" >> $UPGRADE_CFG
     echo "System Save End"
 
-    echo "HARDWARE_BASE=\"$BASE_HW\"" >> $UPGRADE_CFG
-    echo "FIRMWARE_BASE=\"$BASE_FW_VERSION\"" >> $UPGRADE_CFG
-    # echo "FW_TYPE_BASE=\"$FW_TYPE_BASE\"" >> $UPGRADE_CFG
-
-    echo "HARDWARE_TARGET=\"$TARGET_HW\"" >> $UPGRADE_CFG
-    echo "FIRMWARE_TARGET=\"$TARGET_FW_VERSION\"" >> $UPGRADE_CFG
-    # echo "FW_TYPE_TARGET=\"$FW_TYPE_TARGET\"" >> $UPGRADE_CFG
-    # UpgradeType:
-    # 1- from new fw to new fw
-    # 2 - from old fw to new fw
-    # 3 - from new fw to old fw
-    # 4 - from old fw to old fw
-    # other types are not supported (f.e. old to previous an so on)!
-    echo "UPGRADE_TYPE=\"$UPGRADE_TYPE\"" >> $UPGRADE_CFG
-    echo "DISPLAY_ROTATION=\"$DISPLAY_ROTATION\"" >> $UPGRADE_CFG
+    # UPGRADE_TYPE: 1 new->new, 2 old->new, 3 new->old, 4 old->old fw
+    {
+      echo "ROTATION=\"$rotation\""
+      echo "HARDWARE_BASE=\"$BASE_HW\""
+      echo "FIRMWARE_BASE=\"$BASE_FW_VERSION\""
+      echo "HARDWARE_TARGET=\"$TARGET_HW\""
+      echo "FIRMWARE_TARGET=\"$TARGET_FW_VERSION\""
+      echo "UPGRADE_TYPE=\"$UPGRADE_TYPE\""
+      echo "DISPLAY_ROTATION=\"$DISPLAY_ROTATION\""
+    } >> "$UPGRADE_CFG"
 }
 
 #------------------------------------------------------------------------------
@@ -479,7 +476,7 @@ function start_upgrade() {
     # IMAGE_NAME=$(basename $IMAGEFILE)
 #    echo "Start Upgrading with '$IMAGE_NAME'..."
     #================================
-    # grep a number with exactly 5 digit: 
+    # grep a number with exactly 5 digit:
     # Comparism between BASE_HW  and TARGET_HW:
 ##aug!
     if [ ! "$BASE_HW" = "$TARGET_HW" ]; then
@@ -501,7 +498,7 @@ function start_upgrade() {
       "$MENU_TITLE" \
       20 60 $TIMEOUT 2>&1
       # DO NOTHING AFTER USING '$?' ONE TIMES!!!
-      
+
       # store the selection for debug reasons:
       INPUT="$?"
       clear
@@ -509,17 +506,17 @@ function start_upgrade() {
         clear
         error_stop "Exit because Escape!"
         exit
-      fi 
+      fi
 
     fi
     echo "Start Upgrading with '$IMAGE_NAME'..."
-    
+
     # Prepare ov-recovery.itb for the next step.
     # Legacy flow copied it from the HW folder on the USB stick; newer images
     # may already ship /usr/bin/ov-recovery.itb and should use that copy.
     if [ -z "$TARGET_HW" ]; then
       TARGET_HW="CH57"
-    fi 
+    fi
 
     if [ -f "/usr/bin/ov-recovery.itb" ]; then
       # Historically this usually matched UPGRADE_TYPE = 1 | 3 (new base FW).
@@ -541,13 +538,13 @@ function start_upgrade() {
       # USB-provided recovery ITB in the hardware-specific image directory.
       echo "no packaged recovery ITB, using USB-provided recovery ITB"
       ITB_TARGET=$USB_OPENVARIO/ov-recovery.itb
-      # TestA: 
+      # TestA:
       ITB_TARGET=$HOME/ov-recovery.itb
       echo "use ITB target: '$USB_OPENVARIO/images/$TARGET_HW/ov-recovery.itb'"
       if [ -f "$USB_OPENVARIO/images/$TARGET_HW/ov-recovery.itb" ]; then
-        # hardlink from FAT (USB-Stick..) is not possible 
+        # hardlink from FAT (USB-Stick..) is not possible
         echo "copy 'ov-recovery.itb' in the correct directory..."
-        cp -fv $USB_OPENVARIO/images/$TARGET_HW/ov-recovery.itb   $ITB_TARGET
+        cp -fv "$USB_OPENVARIO/images/$TARGET_HW/ov-recovery.itb" "$ITB_TARGET"
         echo "'ov-recovery.itb' done"
       fi
       if [ ! -f "$ITB_TARGET" ]; then
@@ -556,7 +553,7 @@ function start_upgrade() {
             exit
       fi
     fi
-    
+
     debug_stop "AugTest UPGRADE_TYPE = '$UPGRADE_TYPE'"
     case "$UPGRADE_TYPE" in
     1)  # - from new fw to new fw
@@ -564,12 +561,12 @@ function start_upgrade() {
     ;;
     2)  # - from old fw to new fw
         echo "Target FW is new but Base FW is old!"
-      # TestA: 
-        # delete:   # # 
+      # TestA:
+        # delete:   # #
         echo "overwrite the bootloader 0xA000 - ~0x78000"
         dd if=$TARGET bs=4096 skip=10 count=112 | gzip >$RECOVER_DIR/boot_recover.img.gz   # max: 112 kB
         sync  # sync before overwrite
-        gzip -cfd ${IMAGEFILE} | dd of=$TARGET bs=4096 skip=10 seek=10 count=112
+        gzip -cfd "${IMAGEFILE}" | dd of="$TARGET" bs=4096 skip=10 seek=10 count=112
     ;;
     3)  # - from new fw to old fw
         echo "Target FW is old but Base FW is new!"
@@ -580,19 +577,19 @@ function start_upgrade() {
     ;;
     4)  # - from old fw to old fw
         echo "both FW are a old type!"
-        
+
         boot_sector_file=$USB_OPENVARIO/images/$TARGET_HW/bootsector.bin.gz
         if [ -e "$boot_sector_file" ]; then
           echo "overwrite the bootloader "
           dd if=$TARGET bs=4096 skip=10 count=112 | gzip >$RECOVER_DIR/boot_recover.img.gz   # max: (10+112)kB
           sync  # sync before overwrite
-          gzip -cfd $boot_sector_file | dd of=$TARGET bs=4096 skip=10 seek=10 count=112
+          gzip -cfd "$boot_sector_file" | dd of="$TARGET" bs=4096 skip=10 seek=10 count=112
         else
           error_stop "An upgrade without '$boot_sector_file' is not possible!"
         fi
     ;;
     esac
-    
+
     echo "Boot Recovery preparation with '${IMAGE_NAME}' finished!"
     echo "========================================================"
     # Test:!!!!
@@ -639,7 +636,7 @@ if [ -b "/dev/sda1" ]; then
     if [ ! -d $USB_OPENVARIO ]; then
       error_stop "'$USB_OPENVARIO' don't exist!?!"
     fi
-  fi 
+  fi
 fi
 
 #------------------------------------------------------------------------------
@@ -652,7 +649,7 @@ if [ -f "${IMAGEFILE}" ]; then
     check_image_name || exit 1
 
     if [ "$FW_TYPE_BASE" = "1" ]; then # Base is old, delete all nmea logs (log folder)
-    # because this can be very big and destroy the upgrade...    
+    # because this can be very big and destroy the upgrade...
       rm -vfr $HOME/.xcsoar/logs
       rm -vfr $HOME/.xcsoar/cache
       sync
@@ -662,7 +659,7 @@ if [ -f "${IMAGEFILE}" ]; then
     save_system
 
     # 2nd: move saving recovery data to ov-upgrade.itb
-    
+
     # Better as copy is writing the name in the 'upgrade file'
     echo "Firmware ImageFile = $IMAGE_NAME !"
     echo "IMAGEFILE=$IMAGE_NAME" >> $UPGRADE_CFG
@@ -674,13 +671,13 @@ if [ -f "${IMAGEFILE}" ]; then
     DIALOG_TEXT+="$TIMEOUT seconds to continue\\n Press [ESC] for interrupting"
     dialog --nook --nocancel --pause "$DIALOG_TEXT" 20 60 $TIMEOUT 2>&1
     # DO NOTHING AFTER USING '$?' ONE TIMES!!!
-    
+
     # store the selection for debug reasons:
     INPUT="$?"
     clear
     echo "$DIALOG_TEXT"
     case $INPUT in
-        0) 
+        0)
             stage_for_recovery && start_upgrade;;
         *) echo "Upgrade interrupted!" ;;
     esac
